@@ -315,9 +315,10 @@ JOIN cloud c ON i.acquisition_id = c.acquisition_id
 JOIN land l ON i.acquisition_id = l.acquisition_id
 WHERE
     a.acquisition_date >= '2023-07-01'
-    AND a.acquisition_date <= '2023-08-31'
+    AND a.acquisition_date < '2023-09-01'  -- includes all of 31 August
     AND (c.high_proba_clouds + c.medium_proba_clouds + c.thin_cirrus + c.cloud_shadow) < 15.0
 
+-- timings below were measured with the earlier end filter acquisition_date <= '2023-08-31'
 -- avg query time: 		144 ms
 -- avg execution time: 	13.33 ms
 -- avg planning time: 	0.97 ms

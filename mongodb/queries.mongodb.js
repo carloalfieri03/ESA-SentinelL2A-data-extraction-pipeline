@@ -97,9 +97,10 @@ db.land_analytics.aggregate([
 // ---- 3rd QUERY: Data loss events ----
 
 db.acquisitions.aggregate([
-  // The initial $match for the year has been removed.
-  
-  // 1. Group by Year, Month, and Platform across the entire dataset
+  // 1. Keep only 2024, as in the SQL version (acq_year is pre-computed, so no date extraction is needed)
+  { $match: { acq_year: 2024 } },
+
+  // 2. Group by Year, Month, and Platform
   { 
     $group: {
       _id: { 
@@ -112,7 +113,7 @@ db.acquisitions.aggregate([
     }
   },
   
-  // 2. We use $expr to compare the max and average data loss directly in the $match stage, without needing to do any calculations at runtime since both values are already pre-computed in the grouping stage.
+  // 3. We use $expr to compare the max and average data loss directly in the $match stage, without needing to do any calculations at runtime since both values are already pre-computed in the grouping stage.
   // And we use $gt to filter only for those groups where the difference between max and average data loss is greater than 35 percentage points.
   { 
     $match: { 
@@ -125,7 +126,7 @@ db.acquisitions.aggregate([
     } 
   },
   
-  // 3. Sort by the maximum data loss in descending order
+  // 4. Sort by the maximum data loss in descending order
   { 
     $sort: { max_data_loss: -1 } 
   }
@@ -212,7 +213,7 @@ db.acquisitions.aggregate([
     $match: { 
       acquisition_date: { 
         $gte: "2023-07-01", 
-        $lte: "2023-08-31" 
+        $lt: "2023-09-01"  // includes all of 31 August (timings below were measured with $lte: "2023-08-31")
       },
       // We use the pre-calculated field; $lt means "less than", so we're filtering for images with total obscuration less than 15%
       "clouds.total_obscuration": { $lt: 15.0 }
