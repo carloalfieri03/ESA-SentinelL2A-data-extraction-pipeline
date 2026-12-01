@@ -9,7 +9,7 @@ The queries answer questions an EO data user would ask: which months give the cl
 
 Data Management course project, Sapienza University of Rome, group of 2 (Carlo Alberto Alfieri, Mariapia Sorrentino). Project presentation slides: [docs/presentation.pdf](docs/presentation.pdf).
 
-Repository cleanup and documentation were done with help from Claude (AI); the design, queries and optimisations are our own.
+Repository cleanup and documentation were done with Claude; the design, queries and optimisations are our own.
 
 ## Dataset
 
