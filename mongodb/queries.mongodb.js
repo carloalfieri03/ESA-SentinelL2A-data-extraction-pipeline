@@ -1,7 +1,6 @@
-// MongoDB Playground
-// Use Ctrl+Space inside a snippet or a string literal to trigger completions.
+// MongoDB versions of the ten PostgreSQL queries (see sql/queries.md), runnable as a VS Code MongoDB Playground.
+// Group 49: Carlo Alberto Alfieri, Mariapia Sorrentino.
 
-// The current database to use.
 use("sentinel_data");
 
 // see the current collections in the database
@@ -95,14 +94,13 @@ db.land_analytics.aggregate([
 // joins to get the vegetation_pct, water_pct, etc. fields since they are all stored directly in that collection.
 
 // --------------------------------------------------------------------------------------
-// ---- 3rd QUERY: Data loss events
-
 // ---- 3rd QUERY: Data loss events ----
 
 db.acquisitions.aggregate([
-  // The initial $match for the year has been removed.
-  
-  // 1. Group by Year, Month, and Platform across the entire dataset
+  // 1. Keep only 2024, as in the SQL version (acq_year is pre-computed, so no date extraction is needed)
+  { $match: { acq_year: 2024 } },
+
+  // 2. Group by Year, Month, and Platform
   { 
     $group: {
       _id: { 
@@ -115,7 +113,7 @@ db.acquisitions.aggregate([
     }
   },
   
-  // 2. We use $expr to compare the max and average data loss directly in the $match stage, without needing to do any calculations at runtime since both values are already pre-computed in the grouping stage.
+  // 3. We use $expr to compare the max and average data loss directly in the $match stage, without needing to do any calculations at runtime since both values are already pre-computed in the grouping stage.
   // And we use $gt to filter only for those groups where the difference between max and average data loss is greater than 35 percentage points.
   { 
     $match: { 
@@ -128,7 +126,7 @@ db.acquisitions.aggregate([
     } 
   },
   
-  // 3. Sort by the maximum data loss in descending order
+  // 4. Sort by the maximum data loss in descending order
   { 
     $sort: { max_data_loss: -1 } 
   }
@@ -141,7 +139,6 @@ db.acquisitions.aggregate([
 // --------------------------------------------------------------------------------------
 // ---- 4th QUERY: City with above average vegetation events
 
-// VEDERLA MEGLIO
 
 db.land_analytics.aggregate([
   // 1. Step 1: Get the actual average for each specific month/year
@@ -216,7 +213,7 @@ db.acquisitions.aggregate([
     $match: { 
       acquisition_date: { 
         $gte: "2023-07-01", 
-        $lte: "2023-08-31" 
+        $lt: "2023-09-01"  // includes all of 31 August (timings below were measured with $lte: "2023-08-31")
       },
       // We use the pre-calculated field; $lt means "less than", so we're filtering for images with total obscuration less than 15%
       "clouds.total_obscuration": { $lt: 15.0 }

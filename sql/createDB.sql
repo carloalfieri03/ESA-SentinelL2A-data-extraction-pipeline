@@ -1,3 +1,5 @@
+-- Final PostgreSQL schema (keys and foreign keys included). Load the tables from the CSVs written by sqldata.py.
+
 -- CREATE THE MAIN TABLE
 CREATE TABLE Acquisitions (
     acquisition_id VARCHAR(255) PRIMARY KEY,
@@ -35,8 +37,7 @@ CREATE TABLE Cloud (
 -- CREATE THE 1:1 RELATION BETWEEN Acquisitions AND Illuminance
 CREATE TABLE Illuminance (
     acquisition_id VARCHAR(255) PRIMARY KEY REFERENCES Acquisitions(acquisition_id) ON DELETE CASCADE,
-    view_azimuth DOUBLE PRECISION,
-    view_sun_elevation DOUBLE PRECISION,
+    sun_azimuth DOUBLE PRECISION,
     view_incidence_angle DOUBLE PRECISION,
     sun_elevation DOUBLE PRECISION,
     orbit_state VARCHAR(50)
@@ -50,3 +51,16 @@ CREATE TABLE Images (
     resolution VARCHAR(50) NOT NULL,
     file_url TEXT NOT NULL
 );
+
+-- LOOKUP TABLE: MAP SENTINEL-2 GRID TILES TO CITY NAMES
+CREATE TABLE dim_cities (
+    mapping_id SERIAL PRIMARY KEY,
+    grid_code VARCHAR(15) NOT NULL,
+    city_name VARCHAR(50) NOT NULL
+);
+
+INSERT INTO dim_cities (mapping_id, grid_code, city_name)
+VALUES
+    (1, 'MGRS-32TQM', 'Rome'),
+    (2, 'MGRS-33TUG', 'Rome'),
+    (3, 'MGRS-33TTG', 'Rome');

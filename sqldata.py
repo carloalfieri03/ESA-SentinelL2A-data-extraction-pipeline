@@ -1,136 +1,86 @@
+"""Turn the raw STAC dump into one CSV per PostgreSQL table (see sql/createDB.sql).
+
+Input:  data/raw_sentinel_data.json (from import.py)
+Output: data/mysql_acquisition.csv, mysql_land.csv, mysql_cloud.csv, mysql_illuminance.csv, mysql_images.csv
+"""
 import json
+
 import pandas as pd
 
-target_images = {
-    "B02": "10m", "B03": "10m", "B04": "10m", 
-    "B08": "10m", "TCI": "10m", "SCL": "20m"}
+# Bands kept for each acquisition: blue, green, red, NIR, true-colour preview, scene classification
+TARGET_IMAGES = {"B02": "10m", "B03": "10m", "B04": "10m", "B08": "10m", "TCI": "10m", "SCL": "20m"}
 
-# open the raw json
-with open("data/raw_sentinel_data.json", "r") as f:
-    data = json.load(f)
-## target json attributes to extract
-rows = []
-rows_images= []
-for item in data:
-    props = item['properties']
-    stats = props.get('statistics', {})
-    rows.append ({
-
-# satellite acquisitons data
-        "acquisition_id": item.get('id'),
-        "bbox": item.get('bbox'),
-        "date": props.get('datetime'),
-        "platform": props.get('platform'),
-        "gsd": props.get('gsd'),
-        "grid_code":props.get('grid:code'),
-        'instruments': props.get('instruments'),
-        'datatake_id':props.get('eopf:datatake_id'),
-        'processing_facility':props.get('processing:facility'),
-
- # land data
-        "water_pct": stats.get('water', 0.0),
-        "vegetation_pct": stats.get('vegetation', 0.0),
-        "dark_area_pct": stats.get('dark_area', 0.0),
-        "not_vegetated_pct": stats.get('not_vegetated', 0.0),
-        "nodata_pct": stats.get('nodata', 0.0),
-        "unclassified": stats.get('unclassified',0.0),
-        "snow_pct": item['properties'].get('eo:snow_cover', 0),
+ACQ_COLUMNS = ["acquisition_id", "acquisition_date", "bbox", "platform", "gsd",
+               "grid_code", "instruments", "datatake_id", "processing_facility"]
+LAND_COLUMNS = ["acquisition_id", "water_pct", "vegetation_pct", "dark_area_pct",
+                "not_vegetated_pct", "nodata_pct", "unclassified", "snow_pct"]
+CLOUD_COLUMNS = ["acquisition_id", "high_proba_clouds", "medium_proba_clouds",
+                 "cloud_shadow", "thin_cirrus"]
+ILLUMINANCE_COLUMNS = ["acquisition_id", "sun_azimuth", "view_incidence_angle",
+                       "sun_elevation", "orbit_state"]
+IMAGE_COLUMNS = ["acquisition_id", "band_name", "resolution", "file_url"]
 
 
- # clouds data      
-        "high_proba_clouds": stats.get('high_proba_clouds', 0.0),
-        "medium_proba_clouds": stats.get('medium_proba_clouds', 0.0),
-        "cloud_shadow": stats.get('cloud_shadow', 0.0),
-        
-## acquisition info
-        "thin_cirrus": stats.get('thin_cirrus', 0.0),
-        "view_azimuth": props.get('view:sun_azimuth', 0),
-        "view_sun_elevation": props.get('view:sun_elevation', 0),
-        "view_incidence_angle": props.get('view:incidence_angle', 0),
-        "sun_elevation": props.get('view:sun_elevation', 0),
-        "orbit_state": props.get('sat:orbit_state', 'descending') })
-
-    for band, res in target_images.items():
-        # Match the band name (e.g., B04_10m)
-            asset_key = f"{band}_{res}" if band != "SCL" and band != "TCI" else band
-
-            asset_obj = item.get('assets', {}).get(asset_key, {})
-            # Navigate to the HTTPS link 
-            file_url = asset_obj.get('alternate', {}).get('https', {}).get('href')
-
-            if file_url:
-                rows_images.append({
-                    "acquisition_id": item.get('id'),
-                    "band_name": band,
-                    "resolution": res,
-                    "file_url": file_url
-                })
+def image_urls(item):
+    """HTTPS download link of each target band of one STAC item."""
+    for band, res in TARGET_IMAGES.items():
+        asset_key = f"{band}_{res}"  # STAC asset names carry the resolution: B04_10m, TCI_10m, SCL_20m
+        asset = item.get("assets", {}).get(asset_key, {})
+        url = asset.get("alternate", {}).get("https", {}).get("href")
+        if url:
+            yield band, res, url
 
 
-#  CSV
+def main():
+    with open("data/raw_sentinel_data.json") as f:
+        data = json.load(f)
 
-df = pd.DataFrame(rows)
+    rows, image_rows = [], []
+    for item in data:
+        props = item["properties"]
+        stats = props.get("statistics", {})  # scene classification percentages
+        rows.append({
+            # acquisition
+            "acquisition_id": item.get("id"),
+            "acquisition_date": props.get("datetime"),
+            "bbox": item.get("bbox"),
+            "platform": props.get("platform"),
+            "gsd": props.get("gsd"),
+            "grid_code": props.get("grid:code"),
+            "instruments": props.get("instruments"),
+            "datatake_id": props.get("eopf:datatake_id"),
+            "processing_facility": props.get("processing:facility"),
+            # land cover
+            "water_pct": stats.get("water", 0.0),
+            "vegetation_pct": stats.get("vegetation", 0.0),
+            "dark_area_pct": stats.get("dark_area", 0.0),
+            "not_vegetated_pct": stats.get("not_vegetated", 0.0),
+            "nodata_pct": stats.get("nodata", 0.0),
+            "unclassified": stats.get("unclassified", 0.0),
+            "snow_pct": props.get("eo:snow_cover", 0),
+            # clouds
+            "high_proba_clouds": stats.get("high_proba_clouds", 0.0),
+            "medium_proba_clouds": stats.get("medium_proba_clouds", 0.0),
+            "cloud_shadow": stats.get("cloud_shadow", 0.0),
+            "thin_cirrus": stats.get("thin_cirrus", 0.0),
+            # illumination and viewing geometry
+            "sun_azimuth": props.get("view:sun_azimuth", 0),
+            "view_incidence_angle": props.get("view:incidence_angle", 0),
+            "sun_elevation": props.get("view:sun_elevation", 0),
+            "orbit_state": props.get("sat:orbit_state", "descending"),
+        })
+        for band, res, url in image_urls(item):
+            image_rows.append({"acquisition_id": item.get("id"), "band_name": band,
+                               "resolution": res, "file_url": url})
 
-# 1. Rename 'date' to 'acquisition_date' for the main table
-df.rename(columns={'date': 'acquisition_date'}, inplace=True)
-
-# columns of the sql tables to extract then individual csvs for each table
-land_char=[
-    "acquisition_id", "acquisition_date", "bbox", 
-    "grid_code",  "water_pct", "vegetation_pct", "dark_area_pct", 
-    "not_vegetated_pct", "snow_pct"]
-
-acquisitions=[ "acquisition_id", "acquisition_date", "bbox", "platform", "gsd", 
-    "grid_code", "instruments", "datatake_id", "processing_facility", "nodata_pct", "unclassified",
-    "high_proba_clouds", "medium_proba_clouds",  "cloud_shadow", "thin_cirrus", 
-      "view_azimuth", "view_sun_elevation", 
-    "view_incidence_angle", "sun_elevation", "orbit_state"
-]
-
-images=[ "acquisition_id", "acquisition_date", "band_name", "resolution", "file_url"]
-     
-     
-
-acq_columns = [
-    "acquisition_id", "acquisition_date", "bbox", "platform", "gsd", 
-    "grid_code", "instruments", "datatake_id", "processing_facility"
-]
-
-land_columns = [
-    "acquisition_id", "water_pct", "vegetation_pct", "dark_area_pct", 
-    "not_vegetated_pct", "nodata_pct", "unclassified", "snow_pct"
-]
-
-cloud_columns = [
-    "acquisition_id", "high_proba_clouds", "medium_proba_clouds", 
-    "cloud_shadow", "thin_cirrus"
-]
-
-illuminance_columns = [
-    "acquisition_id", "view_azimuth", "view_sun_elevation", 
-    "view_incidence_angle", "sun_elevation", "orbit_state"
-]
-
-image_columns = [
-    "acquisition_id", "band_name", "resolution", "file_url"
-]
-
-
-# Filter the main DataFrame 
-df_acquisitions = df[acq_columns]
-df_land = df[land_columns]
-df_cloud = df[cloud_columns]
-df_illuminance = df[illuminance_columns]
+    df = pd.DataFrame(rows)
+    df[ACQ_COLUMNS].to_csv("data/mysql_acquisition.csv", index=False)
+    df[LAND_COLUMNS].to_csv("data/mysql_land.csv", index=False)
+    df[CLOUD_COLUMNS].to_csv("data/mysql_cloud.csv", index=False)
+    df[ILLUMINANCE_COLUMNS].to_csv("data/mysql_illuminance.csv", index=False)
+    pd.DataFrame(image_rows)[IMAGE_COLUMNS].to_csv("data/mysql_images.csv", index=False)
+    print(f"CSVs generated: {len(df)} acquisitions, {len(image_rows)} image files")
 
 
-df_images = pd.DataFrame(rows_images)
-df_images = df_images[image_columns] 
-
-# Export everything to CSV 
-df_acquisitions.to_csv("data/mysql_acquisition.csv", index=False)
-df_land.to_csv("data/mysql_land.csv", index=False)
-df_cloud.to_csv("data/mysql_cloud.csv", index=False)
-df_illuminance.to_csv("data/mysql_illuminance.csv", index=False)
-df_images.to_csv("data/mysql_images.csv", index=False)
-
-print("CSVs generated")
+if __name__ == "__main__":
+    main()
