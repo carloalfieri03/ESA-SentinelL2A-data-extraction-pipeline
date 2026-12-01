@@ -1,3 +1,5 @@
+-- Final PostgreSQL schema (keys and foreign keys included). Load the tables from the CSVs written by sqldata.py.
+
 -- CREATE THE MAIN TABLE
 CREATE TABLE Acquisitions (
     acquisition_id VARCHAR(255) PRIMARY KEY,
@@ -50,3 +52,16 @@ CREATE TABLE Images (
     resolution VARCHAR(50) NOT NULL,
     file_url TEXT NOT NULL
 );
+
+-- LOOKUP TABLE: MAP SENTINEL-2 GRID TILES TO CITY NAMES
+CREATE TABLE dim_cities (
+    mapping_id SERIAL PRIMARY KEY,
+    grid_code VARCHAR(15) NOT NULL,
+    city_name VARCHAR(50) NOT NULL
+);
+
+INSERT INTO dim_cities (mapping_id, grid_code, city_name)
+VALUES
+    (1, 'MGRS-32TQM', 'Rome'),
+    (2, 'MGRS-33TUG', 'Rome'),
+    (3, 'MGRS-33TTG', 'Rome');

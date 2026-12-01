@@ -1,7 +1,6 @@
-// MongoDB Playground
-// Use Ctrl+Space inside a snippet or a string literal to trigger completions.
+// MongoDB versions of the ten PostgreSQL queries (see sql/queries.md), runnable as a VS Code MongoDB Playground.
+// Group 49: Carlo Alberto Alfieri, Mariapia Sorrentino.
 
-// The current database to use.
 use("sentinel_data");
 
 // see the current collections in the database
@@ -95,8 +94,6 @@ db.land_analytics.aggregate([
 // joins to get the vegetation_pct, water_pct, etc. fields since they are all stored directly in that collection.
 
 // --------------------------------------------------------------------------------------
-// ---- 3rd QUERY: Data loss events
-
 // ---- 3rd QUERY: Data loss events ----
 
 db.acquisitions.aggregate([
@@ -141,7 +138,6 @@ db.acquisitions.aggregate([
 // --------------------------------------------------------------------------------------
 // ---- 4th QUERY: City with above average vegetation events
 
-// VEDERLA MEGLIO
 
 db.land_analytics.aggregate([
   // 1. Step 1: Get the actual average for each specific month/year
