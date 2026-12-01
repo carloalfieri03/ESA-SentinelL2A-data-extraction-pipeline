@@ -16,8 +16,8 @@ LAND_COLUMNS = ["acquisition_id", "water_pct", "vegetation_pct", "dark_area_pct"
                 "not_vegetated_pct", "nodata_pct", "unclassified", "snow_pct"]
 CLOUD_COLUMNS = ["acquisition_id", "high_proba_clouds", "medium_proba_clouds",
                  "cloud_shadow", "thin_cirrus"]
-ILLUMINANCE_COLUMNS = ["acquisition_id", "view_azimuth", "view_sun_elevation",
-                       "view_incidence_angle", "sun_elevation", "orbit_state"]
+ILLUMINANCE_COLUMNS = ["acquisition_id", "sun_azimuth", "view_incidence_angle",
+                       "sun_elevation", "orbit_state"]
 IMAGE_COLUMNS = ["acquisition_id", "band_name", "resolution", "file_url"]
 
 
@@ -64,8 +64,7 @@ def main():
             "cloud_shadow": stats.get("cloud_shadow", 0.0),
             "thin_cirrus": stats.get("thin_cirrus", 0.0),
             # illumination and viewing geometry
-            "view_azimuth": props.get("view:sun_azimuth", 0),
-            "view_sun_elevation": props.get("view:sun_elevation", 0),
+            "sun_azimuth": props.get("view:sun_azimuth", 0),
             "view_incidence_angle": props.get("view:incidence_angle", 0),
             "sun_elevation": props.get("view:sun_elevation", 0),
             "orbit_state": props.get("sat:orbit_state", "descending"),

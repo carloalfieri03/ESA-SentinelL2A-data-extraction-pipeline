@@ -2,7 +2,7 @@
 
 Group 49: Carlo Alberto Alfieri, Mariapia Sorrentino.
 
-Timings are averages over several runs in pgAdmin. *Query time* includes client round-trip; *execution* and *planning* time come from the PostgreSQL planner.
+Timings are averages over several runs in pgAdmin. *Execution* and *planning* time are reported by PostgreSQL (`EXPLAIN ANALYZE`) and measure the work the database does. *Query time* is pgAdmin's end-to-end time: with about 1,500 rows per table it is dominated by client and network overhead (100–350 ms against at most 15 ms of execution) and varies between runs, so it can rise even when an optimization works, as in queries 2 and 3.
 
 ## Baseline schema (no keys or indexes)
 
@@ -42,8 +42,7 @@ CREATE TABLE Cloud (
 
 CREATE TABLE Illuminance (
     acquisition_id VARCHAR(255),
-    view_azimuth DOUBLE PRECISION,
-    view_sun_elevation DOUBLE PRECISION,
+    sun_azimuth DOUBLE PRECISION,
     view_incidence_angle DOUBLE PRECISION,
     sun_elevation DOUBLE PRECISION,
     orbit_state VARCHAR(50)
@@ -137,7 +136,7 @@ ORDER BY
     avg_obscuration_score ASC,
     avg_sun_elevation DESC
 
--- avg query time:  	143.67 ms 	(-4.30 ms)
+-- avg query time:  	143.67 ms 	(-40.33 ms)
 -- avg execution time: 	0.32 ms 	(-1.18 ms)
 -- avg planning time: 	0.29 ms 	(-3 ms)
 ```
@@ -254,7 +253,7 @@ GROUP BY
 HAVING (MAX(l.nodata_pct) - AVG(l.nodata_pct)) > 35.0
 ORDER BY max_data_loss DESC
 
--- avg query time: 		356 ms 		(-27.99 ms)
+-- avg query time: 		356 ms 		(+83.70 ms)
 -- avg execution time: 	0.68 ms 	(-0.74 ms)
 -- avg planning time: 	0.64 ms 	(-0.30 ms)
 ```
@@ -348,7 +347,7 @@ ORDER BY total_acquisitions;
 -- avg planning time: 	1.61 ms
 ```
 
-We wanted to validate the reliability of our data by comparing the two satellite platforms involved, using a NATURAL JOIN between the acquisitions and land tables, grouping the data by platform and calculating the average percentages for all land cover type. We found that both the satellites returned almost identical land averages across our dataset, proving that both are perfectly calibrated and our data is reliable.
+We wanted to validate the reliability of our data by comparing the two satellite platforms involved, using a NATURAL JOIN between the acquisitions and land tables, grouping the data by platform and calculating the average percentages for all land cover type. Both satellites returned almost identical land-cover averages across our dataset, so the two platforms give consistent statistics for the same area: a useful sanity check on the data, although similar averages alone do not prove that the sensors are calibrated.
 
 ## Query 7: Optimal water visibility
 
@@ -362,18 +361,17 @@ SELECT a.acquisition_id, a.acquisition_date
 FROM acquisitions a
 NATURAL JOIN illuminance i
 WHERE i.sun_elevation < 30
-OR i.orbit_state IN (
-	SELECT orbit_state
-	FROM illuminance
-	WHERE orbit_state = 'ascending'
-	);
+OR i.orbit_state = 'ascending';
+
+-- timings below were measured with the earlier, equivalent filter
+-- orbit_state IN (SELECT orbit_state FROM illuminance WHERE orbit_state = 'ascending')
 
 -- avg query time: 		174.66 ms
 -- avg execution time: 	2.02 ms
 -- avg planning time: 	6.76 ms
 ```
 
-Our goal was to isolate high-quality images. In order to do so, the database engine first computes the top query, grabbing every image that has more than 30% water. Then, it executes the bottom query, building a list of ‘invalid’ images, thus the ones with bad lighting or taken during nigh-time ascending orbits. In the end, it applies the EXCEPT operator, essentially performing a subtraction between good images from Step 1 and invalid images from Step 2.
+Our goal was to isolate high-quality images. In order to do so, the database engine first computes the top query, grabbing every image that has more than 30% water. Then, it executes the bottom query, building a list of ‘invalid’ images, thus the ones with bad lighting or taken during night-time ascending orbits. In the end, it applies the EXCEPT operator, essentially performing a subtraction between good images from Step 1 and invalid images from Step 2.
 
 ## Query 8: Image scientific field classification
 
@@ -419,7 +417,7 @@ WHERE NOT EXISTS (
 -- avg planning time: 	0.21 ms
 ```
 
-This query is our cloud filter. The goal is to drop any image with a cloud coverage percentage greater than 50%, using a NOT EXISTS subquery. However, this forced the database to perform a slow, row by row scan for every single image.
+This query is our cloud filter: it drops any image with more than 50% high-probability cloud cover, using a NOT EXISTS subquery. Without a suitable index, PostgreSQL has to read the whole cloud table to find the cloudy acquisitions before excluding them.
 
 ### Optimization
 
@@ -439,7 +437,7 @@ WHERE c.acquisition_id IS NULL
 -- avg planning time: 	0.35 ms 	(+0.14 ms)
 ```
 
-To optimize the query, we built a composite index on the probability cloud coverage and the acquisition id and we rewrote the query using a LEFT JOIN … IS NULL Anti_Join. Basically, the left join attaches a cloud record to every single acquisition only if the condition is encountered. Thus, our clear images fail the join, leaving their cloud columns blank or NULL. Then, the WHERE IS … NULL clause drops all the images that successfully joined with bad clouds, leaving us with the clear images.
+To optimize the query, we built a composite index on the high-probability cloud coverage and the acquisition id, and rewrote the query as a LEFT JOIN … IS NULL anti-join. The left join attaches a cloud record to an acquisition only when that record has more than 50% cloud; clear images find no match, so their cloud columns stay NULL, and the WHERE … IS NULL clause keeps exactly those. PostgreSQL plans NOT EXISTS and LEFT JOIN … IS NULL the same way, as an anti-join, so the gain comes from the composite index, which lets the planner look up only the rows above 50% cloud, rather than from the rewrite itself. With about 1,500 rows the difference is small (execution 0.61 → 0.43 ms).
 
 ## Query 10: Greenest year
 

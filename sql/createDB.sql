@@ -37,8 +37,7 @@ CREATE TABLE Cloud (
 -- CREATE THE 1:1 RELATION BETWEEN Acquisitions AND Illuminance
 CREATE TABLE Illuminance (
     acquisition_id VARCHAR(255) PRIMARY KEY REFERENCES Acquisitions(acquisition_id) ON DELETE CASCADE,
-    view_azimuth DOUBLE PRECISION,
-    view_sun_elevation DOUBLE PRECISION,
+    sun_azimuth DOUBLE PRECISION,
     view_incidence_angle DOUBLE PRECISION,
     sun_elevation DOUBLE PRECISION,
     orbit_state VARCHAR(50)
