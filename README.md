@@ -2,12 +2,12 @@
 
 A small Earth-observation metadata catalogue for **Rome (2020–2024)**. It downloads Sentinel-2 L2A acquisition metadata from the **Copernicus Data Space STAC API** and models it in two databases:
 
-- a normalised **PostgreSQL** schema, with query optimisation (keys, B-tree and composite indexes, materialized views, query rewrites), with timings measured before and after each change
+- a **PostgreSQL** schema, with query optimisation (keys, B-tree and composite indexes, materialized views, query rewrites), with timings measured before and after each change
 - a document model in **MongoDB**, migrated from the relational design, with the same ten analytical queries rewritten as aggregation pipelines
 
 The queries answer questions an EO data user would ask: which months give the clearest images, which acquisitions to download for a period with little cloud cover, when data-loss events happened, and how land cover changes by season.
 
-Data Management course project, Sapienza University of Rome, group of 2 (Carlo Alberto Alfieri, Mariapia Sorrentino). Slides: [docs/presentation.pdf](docs/presentation.pdf).
+Data Management course project, Sapienza University of Rome, group of 2 (Carlo Alberto Alfieri, Mariapia Sorrentino). Project presentation slides: [docs/presentation.pdf](docs/presentation.pdf).
 
 ## Dataset
 
