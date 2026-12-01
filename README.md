@@ -79,7 +79,7 @@ Each query is written for both databases: SQL with explanations and timings in [
 | 9 | Cloud filter (drop > 50 % cloud) | composite index, anti-join | index on the embedded cloud field |
 | 10 | Greenest year | single-pass aggregation with `LIMIT 1` | `$sort` + `$limit` |
 
-### Measured effect
+### Optimizations measured effects
 
 PostgreSQL optimisations are compared on execution time, the work the database itself does. pgAdmin's end-to-end query time is dominated by client overhead on tables of about 1,500 rows, so it is not a reliable measure at this size.
 
